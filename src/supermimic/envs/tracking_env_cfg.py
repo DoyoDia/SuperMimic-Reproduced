@@ -37,7 +37,7 @@ from supermimic.envs.mdp import terminations as sm_term
 from supermimic.envs.mdp.commands import MultiClipMotionCommandCfg
 import math
 
-from supermimic.robots import ACTION_SCALE, ANCHOR_BODY, COM_BODY, EXTRA_DR, FOOT_GEOM_REGEX, ROOT_BODY, SIM, TRACKED_BODIES, get_robot_cfg
+from supermimic.robots import ACTION_CLIP, ACTION_SCALE, ANCHOR_BODY, COM_BODY, EXTRA_DR, FOOT_GEOM_REGEX, ROOT_BODY, SIM, TRACKED_BODIES, get_robot_cfg
 
 class QuietSimulationCfg(SimulationCfg):
     """SimulationCfg that disables MuJoCo Warp's per-step overflow printf (a kernel build-time constant,
@@ -118,6 +118,7 @@ def make_env_cfg(a: SuperMimicEnvCfgArgs) -> ManagerBasedRlEnvCfg:
             entity_name="robot",
             actuator_names=(".*",),
             scale=ACTION_SCALE,
+            clip=ACTION_CLIP,
             use_default_offset=True,
             noise_std=a.action_noise_std,
         )
@@ -216,6 +217,7 @@ def make_env_cfg(a: SuperMimicEnvCfgArgs) -> ManagerBasedRlEnvCfg:
         "clip_end": TerminationTermCfg(func=sm_term.clip_end, params={"command_name": "motion"}, time_out=True),
         "root_height": TerminationTermCfg(func=sm_term.bad_root_height, params={"command_name": "motion", "threshold": a.root_height_threshold}),
         "root_tilt": TerminationTermCfg(func=sm_term.bad_root_tilt, params={"command_name": "motion", "threshold": a.root_tilt_threshold}),
+        "non_finite": TerminationTermCfg(func=sm_term.non_finite_state),
     }
 
     recorders = {}

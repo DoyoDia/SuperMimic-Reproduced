@@ -51,6 +51,10 @@ ROOT_BODY = "pelvis"
 COM_BODY = "torso_link"
 FOOT_GEOM_REGEX = r"^(left|right)_foot[0-9]+_collision$"
 ACTION_SCALE: dict[str, float] = {n: float(_contract().action_scale) for n in JOINT_NAMES}
+# Joint targets clipped to the joint limits, as the robot's MIMIC runtime does (q1_rl contract.action_to_target).
+ACTION_CLIP: dict[str, tuple[float, float]] = {
+    f"^{n}$": (float(_contract().lower[i]), float(_contract().upper[i])) for i, n in enumerate(JOINT_NAMES)
+}
 # 50 Hz control. 2 ms x 10: q1_rl's A/B found 2 ms training no worse than its 1 ms default.
 SIM = dict(timestep=0.002, decimation=10, iterations=10, ls_iterations=20, nconmax=64, njmax=400)
 FOOT_FRICTION = 0.6

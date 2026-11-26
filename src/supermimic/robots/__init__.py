@@ -22,6 +22,7 @@ ROBOT = os.environ.get("SM_ROBOT", "g1") or "g1"
 
 if ROBOT == "g1":
     from supermimic.robots.g1 import (  # noqa: F401
+        ACTION_CLIP,
         ACTION_SCALE,
         ANCHOR_BODY,
         COM_BODY,
@@ -36,6 +37,7 @@ if ROBOT == "g1":
     )
 elif ROBOT == "q1":
     from supermimic.robots.q1 import (  # noqa: F401
+        ACTION_CLIP,
         ACTION_SCALE,
         ANCHOR_BODY,
         COM_BODY,

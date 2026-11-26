@@ -74,7 +74,7 @@ class ReplayRecorder(RecorderTerm):
             a=env.action_manager.action[ids],
             a_exec=self.action_term.executed_raw[ids],
             xi=self.prev_xi[ids],
-            r=env.reward_buf[ids],
+            r=torch.nan_to_num(env.reward_buf[ids], nan=0.0, posinf=0.0, neginf=0.0),
             done=done_next,
             frame=self.prev_frame[ids],
             clip=self.prev_clip[ids],
@@ -92,6 +92,11 @@ class ReplayRecorder(RecorderTerm):
         # Terminal row: the state reached by the last action (no transition out of it).
         cmd = self.command
         s_next = self.state_io.read()[env_ids]
+        # A diverged simulation (non_finite termination) leaves no usable terminal state: keep the
+        # last finite one instead, so no NaN ever reaches the world-model windows.
+        bad = ~torch.isfinite(s_next).all(-1)
+        if bad.any():
+            s_next[bad] = self.prev_s[env_ids[bad]]
         zeros_a = torch.zeros(env_ids.numel(), NJ, device=env.device)
         self.buffer.add(
             env_ids,

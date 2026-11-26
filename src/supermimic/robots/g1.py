@@ -31,6 +31,7 @@ ROOT_BODY = "pelvis"
 COM_BODY = "torso_link"
 FOOT_GEOM_REGEX = r"^(left|right)_foot[1-7]_collision$"
 ACTION_SCALE = G1_ACTION_SCALE
+ACTION_CLIP = None  # paper setup: unclipped targets
 # Paper: 50 Hz control, 4 substeps of 5 ms.
 SIM = dict(timestep=0.005, decimation=4, iterations=10, ls_iterations=20, nconmax=35, njmax=250)
 # No robot-side extra randomization defined for the G1 (EnvCfg.q1rl_dr is Q1-only).

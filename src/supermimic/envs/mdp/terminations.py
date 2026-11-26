@@ -26,6 +26,13 @@ def bad_root_tilt(env: ManagerBasedRlEnv, command_name: str, threshold: float = 
     return (ref - rob).abs() > threshold
 
 
+def non_finite_state(env: ManagerBasedRlEnv, max_speed: float = 1e3) -> torch.Tensor:
+    """The simulation diverged (NaN / inf, or a speed no robot reaches): end the episode so the
+    reset writes a clean state, before the bad state reaches observations and the replay buffer."""
+    qpos, qvel = env.sim.data.qpos[:], env.sim.data.qvel[:]
+    return ~torch.isfinite(qpos).all(-1) | ~torch.isfinite(qvel).all(-1) | (qvel.abs() > max_speed).any(-1)
+
+
 def clip_end(env: ManagerBasedRlEnv, command_name: str) -> torch.Tensor:
     cmd = cast(MultiClipMotionCommand, env.command_manager.get_term(command_name))
     return cmd.clip_end
