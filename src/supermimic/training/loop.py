@@ -27,6 +27,14 @@ from supermimic.world_model.world_model import WorldModel
 class Trainer:
     def __init__(self, cfg: TrainConfig):
         self.cfg = cfg
+        if cfg.env.obs_mode == "mimic":
+            assert not cfg.env.anchor_obs, "obs_mode mimic has its own fixed layout"
+            cfg.env.future_frames = 1
+            cfg.policy.history = cfg.policy_trainer.history = 1
+            cfg.policy_trainer.future_frames = 1
+            cfg.policy.mimic = True
+        elif cfg.env.obs_mode != "paper":
+            raise ValueError(f"obs_mode {cfg.env.obs_mode!r}: paper | mimic")
         cfg.policy.goal_dim = cfg.env.future_frames * GOAL_FEAT_DIM + (9 if cfg.env.anchor_obs else 0)
         cfg.policy_trainer.anchor_obs = cfg.env.anchor_obs
         self.rank, local_rank, self.world = init_distributed()
@@ -57,6 +65,7 @@ class Trainer:
                 npz_files=[str(f) for f in files],
                 num_envs=cfg.env.num_envs,
                 future_frames=cfg.env.future_frames,
+                history_length=cfg.policy.history,
                 episode_length_s=cfg.env.episode_length_s,
                 action_noise_std=cfg.env.action_noise_std,
                 obs_noise=cfg.env.obs_noise,
@@ -78,6 +87,8 @@ class Trainer:
         self.buffer = self.recorder.buffer
         robot = env.scene["robot"]
 
+        if cfg.policy.mimic:
+            cfg.policy.mimic_q0 = tuple(float(x) for x in robot.data.default_joint_pos[0].tolist())
         fk = G1Kinematics(load_model(), device=self.device)
         heads = AnalyticHeads(fk, TRACKED_BODIES, ANCHOR_BODY, ROOT_BODY, robot.data.soft_joint_pos_limits[0].clone(), robot.data.default_joint_pos[0].clone())
         self.wm = WorldModel(cfg.world_model, heads, self.device)

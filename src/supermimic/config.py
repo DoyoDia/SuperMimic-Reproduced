@@ -34,6 +34,10 @@ class EnvCfg:
     compact_library: bool = False
     anchor_obs: bool = False
     q1rl_dr: bool = False  # robot module's EXTRA_DR on top of the paper's randomization
+    # paper: 10-frame proprioceptive history + 10 future reference frames through a motion encoder.
+    # mimic: the Q1 MIMIC_OPENSOURCE_V2 runtime's 119-d single-frame observation
+    #   [ref q, ref qd, ref gravity, gravity, IMU w, q - q0, qd, last action] into one MLP (deployable as is).
+    obs_mode: str = "paper"
 
 
 @dataclass
