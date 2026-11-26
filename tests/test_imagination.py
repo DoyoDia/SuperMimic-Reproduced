@@ -7,7 +7,7 @@ import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
-NPZ = ROOT / "data/npz/lafan1"
+from _robot import NPZ, clips  # noqa: E402
 
 
 def test_gae_targets_match_hand_computation():
@@ -36,7 +36,8 @@ def test_training_smoke(tmp_path):
     from supermimic.training.loop import Trainer
 
     cfg = TrainConfig(run_name="smoke", log_root=tmp_path, seed=1)
-    cfg.data.clips = ["walk1_subject1"]
+    cfg.data.npz_dir = NPZ
+    cfg.data.clips = clips(["walk1_subject1"])
     cfg.env.num_envs = 128
     cfg.env.replay_capacity = 200
     cfg.world_model.hidden = (256, 256)

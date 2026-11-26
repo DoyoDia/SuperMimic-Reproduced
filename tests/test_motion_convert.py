@@ -18,7 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LAFAN = ROOT / "data/raw/lafan1/g1"
 CLIP = LAFAN / "walk1_subject1.csv"
 
-pytestmark = pytest.mark.skipif(not CLIP.exists(), reason="LAFAN1 G1 CSVs not downloaded")
+from supermimic.robots import ROBOT
+
+pytestmark = pytest.mark.skipif(ROBOT != "g1" or not CLIP.exists(), reason="G1 CSV converter; LAFAN1 G1 CSVs needed")
 
 
 def _signed_quat_close(q, q_ref, atol):

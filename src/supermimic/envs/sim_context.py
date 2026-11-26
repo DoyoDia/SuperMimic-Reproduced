@@ -5,11 +5,11 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-XI_DIM = 33
+from supermimic.robots import COM_BODY, XI_DIM
 
 
 class SimContext:
-    def __init__(self, env, foot_geom_regex: str, com_body_name: str = "torso_link", entity_name: str = "robot"):
+    def __init__(self, env, foot_geom_regex: str, com_body_name: str = COM_BODY, entity_name: str = "robot"):
         self.env = env
         self.robot = env.scene[entity_name]
         local_ids, names = self.robot.find_geoms(foot_geom_regex)

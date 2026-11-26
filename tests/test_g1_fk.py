@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 
-from supermimic.data.motion_convert import load_g1_model
+from supermimic.robots import load_model as load_g1_model
 from supermimic.kinematics.g1_fk import G1Kinematics
 from supermimic.kinematics.rotations import quat_from_rotvec, rotvec_from_quat
 
@@ -59,7 +59,8 @@ def test_fk_matches_mujoco(dtype, atol_pos, atol_vel):
 
     fk = G1Kinematics(model, device="cpu", dtype=dtype)
     out = fk(torch.as_tensor(qpos, dtype=dtype), torch.as_tensor(qvel, dtype=dtype))
-    assert out["pos"].shape == (64, 30, 3) and out["quat"].shape == (64, 30, 4)
+    nb = model.nbody - 1
+    assert out["pos"].shape == (64, nb, 3) and out["quat"].shape == (64, nb, 4)
     np.testing.assert_allclose(out["pos"].numpy(), pos_ref, atol=atol_pos)
     assert _signed_quat_err(out["quat"].numpy(), quat_ref) < atol_pos * 10
     np.testing.assert_allclose(out["ang_vel"].numpy(), ang_ref, atol=atol_vel)

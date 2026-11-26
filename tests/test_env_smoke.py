@@ -6,8 +6,10 @@ import numpy as np
 import pytest
 import torch
 
+from supermimic.robots import GOAL_FEAT_DIM, NJ, OBS_DIM, STATE_DIM, XI_DIM
+
 ROOT = Path(__file__).resolve().parents[1]
-NPZ = ROOT / "data/npz/lafan1"
+from _robot import NPZ, clips  # noqa: E402
 pytestmark = [
     pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA"),
     pytest.mark.skipif(not NPZ.exists(), reason="LAFAN1 npz not built"),
@@ -19,7 +21,7 @@ def env():
     from supermimic.envs import SuperMimicEnvCfgArgs, make_env
     from supermimic.envs.mdp.motion_library import discover_npz
 
-    files = discover_npz(NPZ, names=["walk1_subject1", "dance1_subject1", "jumps1_subject1"])
+    files = discover_npz(NPZ, names=clips(["walk1_subject1", "dance1_subject1", "jumps1_subject1"]))
     assert len(files) == 3
     args = SuperMimicEnvCfgArgs(npz_files=[str(f) for f in files], num_envs=32, replay_capacity=64, seed=1)
     e = make_env(args, device="cuda:0")
@@ -29,11 +31,11 @@ def env():
 
 def test_spaces_and_step(env):
     obs, _ = env.reset()
-    assert obs["policy"].shape == (32, 930)
-    assert obs["goal"].shape == (32, 680)
-    assert env.action_manager.total_action_dim == 29
+    assert obs["policy"].shape == (32, 10 * OBS_DIM)
+    assert obs["goal"].shape == (32, 10 * GOAL_FEAT_DIM)
+    assert env.action_manager.total_action_dim == NJ
     for _ in range(40):
-        act = 0.3 * torch.randn(32, 29, device=env.device)
+        act = 0.3 * torch.randn(32, NJ, device=env.device)
         obs, rew, term, tout, extras = env.step(act)
         assert torch.isfinite(obs["policy"]).all() and torch.isfinite(obs["goal"]).all()
         assert torch.isfinite(rew).all()
@@ -47,11 +49,11 @@ def test_goal_matches_library(env):
     lib = cmd.library
     f = cmd.frame
     direct = lib.goal_feat[f]
-    np.testing.assert_allclose(goal[:, :68].cpu().numpy(), direct.cpu().numpy(), atol=1e-6)
+    np.testing.assert_allclose(goal[:, :GOAL_FEAT_DIM].cpu().numpy(), direct.cpu().numpy(), atol=1e-6)
     # Clamping at the clip end.
     last = lib.last_frame_of(f)
     k9 = torch.minimum(f + 9, last)
-    np.testing.assert_allclose(goal[:, 9 * 68 :].cpu().numpy(), lib.goal_feat[k9].cpu().numpy(), atol=1e-6)
+    np.testing.assert_allclose(goal[:, 9 * GOAL_FEAT_DIM :].cpu().numpy(), lib.goal_feat[k9].cpu().numpy(), atol=1e-6)
 
 
 def test_replay_rows_and_windows(env):
@@ -63,13 +65,13 @@ def test_replay_rows_and_windows(env):
     rows = [t for t in range(buf.T) if buf.valid[e, t]]
     assert len(rows) > 5
     w = buf.sample_windows(256, 8)
-    assert w.states.shape == (9, 256, 71) and w.a_exec.shape == (8, 256, 29) and w.xi.shape == (256, 33)
+    assert w.states.shape == (9, 256, STATE_DIM) and w.a_exec.shape == (8, 256, NJ) and w.xi.shape == (256, XI_DIM)
     assert torch.isfinite(w.states).all()
     # Executed action differs from the clean one by the injected noise only.
     d = (w.a_exec - w.a_clean).std().item()
     assert 0.05 < d < 0.2, d
     s = buf.sample_starts(128, hist=10)
-    assert s.hist_states.shape == (10, 128, 71) and s.hist_actions.shape == (10, 128, 29)
+    assert s.hist_states.shape == (10, 128, STATE_DIM) and s.hist_actions.shape == (10, 128, NJ)
     assert torch.equal(s.hist_states[-1], s.state)
 
 
@@ -78,7 +80,7 @@ def test_state_io_round_trip(env):
 
     io = StateIO(env)
     s = io.read()
-    assert s.shape == (32, 71)
+    assert s.shape == (32, STATE_DIM)
     ids = torch.arange(8, device=env.device)
     s2 = s[ids].clone()
     s2[:, 0] += 0.123
@@ -93,11 +95,11 @@ def test_state_io_round_trip(env):
 def test_sim_context(env):
     rec = env.recorder_manager.get_term("replay")
     xi = rec.ctx.read()
-    assert xi.shape == (32, 33)
+    assert xi.shape == (32, XI_DIM)
     fr = xi[:, 0]
     assert (fr >= 0.3 - 1e-6).all() and (fr <= 1.2 + 1e-6).all()
-    assert xi[:, 1:30].abs().max() <= 0.01 + 1e-6
-    assert xi[:, 30:].abs().max() <= 0.05 + 1e-6
+    assert xi[:, 1 : 1 + NJ].abs().max() <= 0.01 + 1e-6
+    assert xi[:, 1 + NJ :].abs().max() <= 0.05 + 1e-6
     # Per-episode re-sampling: friction values should not all be identical across envs.
     assert fr.std() > 0.01
 
@@ -109,7 +111,7 @@ def test_episode_never_crosses_clip_boundary(env):
     env.reset()
     start_clip = lib.frame_clip[cmd.frame].clone()
     for _ in range(60):
-        env.step(torch.zeros(env.num_envs, 29, device=env.device))
+        env.step(torch.zeros(env.num_envs, NJ, device=env.device))
         same = lib.frame_clip[cmd.frame] == start_clip
         assert bool(same[~env.reset_buf].all())
         start_clip = lib.frame_clip[cmd.frame].clone()
@@ -121,6 +123,6 @@ def test_episode_never_crosses_clip_boundary(env):
     cmd.update_relative_body_poses()
     fired = False
     for _ in range(3):  # targets last-1 -> last -> (clip_end set) -> time-out on the next check
-        obs, rew, term, tout, _ = env.step(torch.zeros(env.num_envs, 29, device=env.device))
+        obs, rew, term, tout, _ = env.step(torch.zeros(env.num_envs, NJ, device=env.device))
         fired = fired or bool(tout[0]) or bool(term[0])
     assert fired
