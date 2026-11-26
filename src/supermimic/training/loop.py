@@ -66,6 +66,7 @@ class Trainer:
                 replay_capacity=cfg.env.replay_capacity,
                 compact_library=cfg.env.compact_library,
                 anchor_obs=cfg.env.anchor_obs,
+                q1rl_dr=cfg.env.q1rl_dr,
                 seed=cfg.seed + 1000 * self.rank,
             ),
             device=self.device,

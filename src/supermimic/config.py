@@ -33,6 +33,7 @@ class EnvCfg:
     future_frames: int = 10
     compact_library: bool = False
     anchor_obs: bool = False
+    q1rl_dr: bool = False  # robot module's EXTRA_DR on top of the paper's randomization
 
 
 @dataclass

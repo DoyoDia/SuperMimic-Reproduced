@@ -33,9 +33,12 @@ FOOT_GEOM_REGEX = r"^(left|right)_foot[1-7]_collision$"
 ACTION_SCALE = G1_ACTION_SCALE
 # Paper: 50 Hz control, 4 substeps of 5 ms.
 SIM = dict(timestep=0.005, decimation=4, iterations=10, ls_iterations=20, nconmax=35, njmax=250)
+# No robot-side extra randomization defined for the G1 (EnvCfg.q1rl_dr is Q1-only).
+EXTRA_DR = None
 
 
-def get_robot_cfg():
+def get_robot_cfg(act_delay_lag=(0, 0)):
+    assert tuple(act_delay_lag) == (0, 0), "no actuator delay configured for the G1"
     return get_g1_robot_cfg()
 
 

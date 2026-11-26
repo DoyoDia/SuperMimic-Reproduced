@@ -35,7 +35,9 @@ from supermimic.envs.actions import NoisyJointPositionActionCfg
 from supermimic.envs.mdp import observations as sm_obs
 from supermimic.envs.mdp import terminations as sm_term
 from supermimic.envs.mdp.commands import MultiClipMotionCommandCfg
-from supermimic.robots import ACTION_SCALE, ANCHOR_BODY, COM_BODY, FOOT_GEOM_REGEX, ROOT_BODY, SIM, TRACKED_BODIES, get_robot_cfg
+import math
+
+from supermimic.robots import ACTION_SCALE, ANCHOR_BODY, COM_BODY, EXTRA_DR, FOOT_GEOM_REGEX, ROOT_BODY, SIM, TRACKED_BODIES, get_robot_cfg
 
 class QuietSimulationCfg(SimulationCfg):
     """SimulationCfg that disables MuJoCo Warp's per-step overflow printf (a kernel build-time constant,
@@ -71,6 +73,7 @@ class SuperMimicEnvCfgArgs:
     compact_library: bool = False
     anchor_obs: bool = False  # add BeyondMimic anchor-relative pose (9) to the goal group (plan D5 alt.)
     debug_vis: bool = False  # draw the reference ghost in the viewer (scripts/play.py)
+    q1rl_dr: bool = False  # add the robot module's EXTRA_DR (Q1: q1_rl's PD / mass / COM / bias / friction / latency)
     extra_command_kwargs: dict = field(default_factory=dict)
 
 
@@ -144,6 +147,19 @@ def make_env_cfg(a: SuperMimicEnvCfgArgs) -> ManagerBasedRlEnvCfg:
 
     # ---------------------------------------------------------------- events (plan D8)
     events: dict[str, EventTermCfg] = {}
+    if a.q1rl_dr and EXTRA_DR is None:
+        raise ValueError("q1rl_dr: this robot defines no EXTRA_DR")
+    xdr = EXTRA_DR if (a.q1rl_dr and a.domain_randomization) else None
+    if xdr:
+        events["pd_gains"] = EventTermCfg(mode="reset", func=dr.pd_gains,
+                                          params={"kp_range": xdr["kp_scale"], "kd_range": xdr["kd_scale"], "asset_cfg": SceneEntityCfg("robot")})
+        lo, hi = xdr["mass_scale"]
+        events["mass"] = EventTermCfg(mode="startup", func=dr.pseudo_inertia,
+                                      params={"alpha_range": (0.5 * math.log(lo), 0.5 * math.log(hi)), "asset_cfg": SceneEntityCfg("robot")})
+        c = xdr["pelvis_com"]
+        events["pelvis_com"] = EventTermCfg(mode="startup", func=dr.body_com_offset,
+                                            params={"asset_cfg": SceneEntityCfg("robot", body_names=(ROOT_BODY,)), "operation": "add",
+                                                    "ranges": {0: (-c, c), 1: (-c, c), 2: (-c, c)}})
     if a.domain_randomization:
         events["base_com"] = EventTermCfg(
             mode="startup",
@@ -157,7 +173,7 @@ def make_env_cfg(a: SuperMimicEnvCfgArgs) -> ManagerBasedRlEnvCfg:
         events["encoder_bias"] = EventTermCfg(
             mode="reset",
             func=dr.encoder_bias,
-            params={"asset_cfg": SceneEntityCfg("robot"), "bias_range": (-0.01, 0.01)},
+            params={"asset_cfg": SceneEntityCfg("robot"), "bias_range": (-xdr["encoder_bias"], xdr["encoder_bias"]) if xdr else (-0.01, 0.01)},
         )
         events["foot_friction"] = EventTermCfg(
             mode="reset",
@@ -165,7 +181,7 @@ def make_env_cfg(a: SuperMimicEnvCfgArgs) -> ManagerBasedRlEnvCfg:
             params={
                 "asset_cfg": SceneEntityCfg("robot", geom_names=FOOT_GEOM_REGEX),
                 "operation": "abs",
-                "ranges": (0.3, 1.2),
+                "ranges": xdr["foot_friction"] if xdr else (0.3, 1.2),
                 "shared_random": True,
             },
         )
@@ -207,7 +223,7 @@ def make_env_cfg(a: SuperMimicEnvCfgArgs) -> ManagerBasedRlEnvCfg:
         recorders["replay"] = ReplayRecorderCfg(params={"capacity": a.replay_capacity, "foot_geom_regex": FOOT_GEOM_REGEX, "com_body_name": COM_BODY})
 
     cfg = ManagerBasedRlEnvCfg(
-        scene=SceneCfg(terrain=TerrainEntityCfg(terrain_type="plane"), num_envs=a.num_envs, entities={"robot": get_robot_cfg()}),
+        scene=SceneCfg(terrain=TerrainEntityCfg(terrain_type="plane"), num_envs=a.num_envs, entities={"robot": get_robot_cfg(act_delay_lag=tuple(round(t / SIM["timestep"]) for t in xdr["act_delay_s"]) if xdr else (0, 0))}),
         observations=observations,
         actions=actions,
         commands=commands,

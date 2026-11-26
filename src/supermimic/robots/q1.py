@@ -54,6 +54,16 @@ ACTION_SCALE: dict[str, float] = {n: float(_contract().action_scale) for n in JO
 # 50 Hz control. 2 ms x 10: q1_rl's A/B found 2 ms training no worse than its 1 ms default.
 SIM = dict(timestep=0.002, decimation=10, iterations=10, ls_iterations=20, nconmax=64, njmax=400)
 FOOT_FRICTION = 0.6
+# q1_rl's own domain randomization (EnvConfig defaults), applied with EnvCfg.q1rl_dr. Not part of xi:
+# the world model sees these only as noise in the transitions.
+EXTRA_DR = dict(
+    kp_scale=(0.85, 1.15), kd_scale=(0.85, 1.15),   # per episode
+    mass_scale=(0.9, 1.1),                          # every link, mass and inertia together, at startup
+    pelvis_com=0.02,                                # m, uniform +- per axis, at startup (torso COM is xi's)
+    encoder_bias=0.02,                              # rad (paper: 0.01)
+    foot_friction=(0.4, 1.2),
+    act_delay_s=(0.0, 0.010),                       # policy -> motor latency
+)
 
 
 def get_spec() -> mujoco.MjSpec:
@@ -81,7 +91,7 @@ def get_spec() -> mujoco.MjSpec:
     return spec
 
 
-def get_robot_cfg():
+def get_robot_cfg(act_delay_lag=(0, 0)):
     from mjlab.actuator import BuiltinPositionActuatorCfg
     from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 
@@ -93,6 +103,8 @@ def get_robot_cfg():
             damping=float(c.kd[i]),
             effort_limit=float(c.effort[i]),
             armature=0.004,
+            delay_min_lag=int(act_delay_lag[0]),
+            delay_max_lag=int(act_delay_lag[1]),
         )
         for i, n in enumerate(JOINT_NAMES)
     )
