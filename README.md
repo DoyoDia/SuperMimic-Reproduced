@@ -6,6 +6,29 @@ An independent, from-scratch reproduction of **SuperMimic: Scaling Humanoid Whol
 
 *One policy, trained with the paper's observation layout on the full BONES-SEED set (129.9k clips) in 7.1 h on 4×RTX 5090. Solid robot: the policy in simulation (MuJoCo Warp, deterministic Appendix-F protocol). Blue ghost: the reference motion. Clips: high jump, getting up from lying face-down, 360° spin, one-leg hopping, a jog into a 270° turning jump and a drop to a crawl, inchworm. A longer cut with 18 motions (also dance turns, frog jumps, push-ups, kneeling, moonwalk, …) is in [`media/g1_boneseed_showcase.mp4`](media/g1_boneseed_showcase.mp4).*
 
+## This fork: the Q1 humanoid (`q1` branch)
+
+This branch adds a second robot, the 22-DoF Q1 humanoid, taken from
+[q1-humanoid-rl](https://github.com/DoyoDia/q1-humanoid-rl) (its physics MJCF and deployment contract).
+Clone q1-humanoid-rl and put this repository at `q1-humanoid-rl/_ref/SuperMimic-Reproduced`, or point
+`SM_Q1_ROOT` at the q1-humanoid-rl checkout.
+
+- `SM_ROBOT=g1|q1` selects the robot; every dimension follows from its joint count.
+- `--env.obs-mode mimic`: the policy is one MLP on the robot's 119-d single-frame motion observation
+  (`tests/test_mimic_obs.py` checks it against q1-humanoid-rl's `Contract.build_obs`), so it can be exported
+  and played on the robot as a custom motion.
+- `--env.q1rl-dr`: q1-humanoid-rl's domain randomization and 0-10 ms actuator delay on top of the paper's.
+
+```bash
+SM_ROBOT=q1 PYTHONPATH=src python scripts/data/q1_motion_to_npz.py ../../runs/motions/<clip>.npz -o data/npz/q1_<clip>
+SM_ROBOT=q1 PYTHONPATH=src python -m supermimic.scripts.train --run-name q1_<clip> --data.npz-dir data/npz/q1_<clip> \
+    --env.obs-mode mimic --env.q1rl-dr --env.num-envs 4096 --policy-trainer.batch-size 4096 --schedule.max-hours 2
+```
+
+On one 6.1 s motion, 2 h on one A6000: 0/64 falls, joint RMSE 0.077 rad, body error 2.1 cm, against
+0.204 rad / 3.9 cm for PPO after 1.6 h (evaluated in q1-humanoid-rl's environment with all randomization,
+noise and latency on). Export, evaluation and distillation for the robot are in q1-humanoid-rl's `tools/`.
+
 ## Headline results
 
 Evaluation follows the paper's Appendix F: every clip is played once from its first frame, deterministic policy, no noise, no domain randomization; **normalized return** = Σ step reward / (0.1 × steps), 1.0 is perfect tracking; a clip *fails* when the training termination fires.

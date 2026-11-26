@@ -1,4 +1,4 @@
-"""启元 Q1 (22 DoF) from the q1_rl repository: its physics MJCF and deployment contract.
+"""Q1 humanoid (22 DoF) from q1-humanoid-rl (https://github.com/DoyoDia/q1-humanoid-rl): its physics MJCF and deployment contract.
 
 The model is ``robots/q1/q1_physics.xml`` (the one q1_rl trains on and the browser runs),
 edited for mjlab: floor, actuators and keyframe removed (mjlab adds terrain, its own
@@ -10,7 +10,7 @@ Actuators: one builtin PD per joint with the contract's kp / kd / effort limit a
 file's armature 0.004, i.e. the same motor model as q1_rl's own environment.
 Action scale 0.25 on every joint, the MIMIC_OPENSOURCE_V2 contract's.
 
-q1_rl is found from SM_Q1_ROOT, else from this file's place in q1_rl/_ref/.
+q1-humanoid-rl is found from SM_Q1_ROOT, else from this file's place in q1-humanoid-rl/_ref/.
 """
 
 from __future__ import annotations
